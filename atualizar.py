@@ -99,6 +99,7 @@ PAGINA = '''<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{nome}</title><meta name="description" content="{desc}">
+<meta name="p:domain_verify" content="d9d7520f18ffdbc41f6955d19449b87e"/>
 <style>
 :root{{--fundo:#eef1f4;--tinta:#142033;--suave:#5b677a;--acento:#e8512b;--cartao:#fff}}
 @media(prefers-color-scheme:dark){{:root{{--fundo:#0f1722;--tinta:#e8edf3;--suave:#9aa7b8;--cartao:#182233}}}}
