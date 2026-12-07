@@ -144,8 +144,8 @@ def gerar_site(produtos, cfg):
     (pasta / ".nojekyll").write_text("")
 
 
-def gerar_feed(produtos, cfg):
-    """Cria docs/feed.xml (RSS 2.0) para o auto-publish do Pinterest."""
+def gerar_feed(produtos, cfg, arquivo="feed.xml", titulo=None):
+    """Cria um feed RSS 2.0 em docs/ para o auto-publish do Pinterest."""
     base = cfg["site_url"].rstrip("/") + "/"
     agora = time.strftime("%a, %d %b %Y %H:%M:%S +0000", time.gmtime())
     itens = []
@@ -161,12 +161,44 @@ def gerar_feed(produtos, cfg):
 <description><![CDATA[{desc}]]></description>
 <enclosure url="{html.escape(p["imageUrl"])}" type="image/jpeg" length="0"/></item>""")
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel><title>{html.escape(cfg["site_nome"])}</title>
+<rss version="2.0"><channel><title>{html.escape(titulo or cfg["site_nome"])}</title>
 <link>{html.escape(base)}</link><description>{html.escape(cfg["site_descricao"])}</description>
 <lastBuildDate>{agora}</lastBuildDate>
 {chr(10).join(itens)}
 </channel></rss>"""
-    (ROOT / "docs" / "feed.xml").write_text(xml, encoding="utf-8")
+    (ROOT / "docs" / arquivo).write_text(xml, encoding="utf-8")
+
+
+CATEGORIAS = [  # a ordem importa: vale a primeira que combinar
+    ("natal", "Natal", ["natal", "presépio", "presepio", "pisca", "papai noel", "cordão de luz", "bola de natal", "bolas de natal"]),
+    ("cozinha", "Cozinha", ["panela", "garrafa", "térmica", "termica", "fritadeira", "air fryer", "omeleteira", "espremedor",
+                            "liquidificador", "pote", "escorredor", "tempero", "frigideira", "bebedouro", "churrasq",
+                            "cozinha", "chaleira", "cafeteira", "faca", "tábua", "tabua", "copo", "prato", "talher", "forno"]),
+    ("casa", "Casa e decoração", ["espelho", "poltrona", "mop", "aspirador", "lavadora", "organizador", "travesseiro",
+                                  "luminária", "luminaria", "cortina", "móvel", "movel", "estante", "nicho", "decorativ",
+                                  "caminha", "cama", "sofá", "sofa", "tapete", "ventilador", "limpeza", "banheiro", "sala"]),
+]
+
+
+def categoria_de(produto):
+    nome = produto["productName"].lower()
+    for slug, _titulo, palavras in CATEGORIAS:
+        if any(w in nome for w in palavras):
+            return slug
+    return "outros"
+
+
+def gerar_feeds(produtos, cfg):
+    """feed.xml = achados gerais; feed-<categoria>.xml = um feed por quadro temático."""
+    grupos = {"outros": []}
+    for slug, _t, _w in CATEGORIAS:
+        grupos[slug] = []
+    for p in produtos:
+        grupos[categoria_de(p)].append(p)
+    gerar_feed(grupos["outros"], cfg, "feed.xml", cfg["site_nome"])
+    for slug, titulo, _w in CATEGORIAS:
+        gerar_feed(grupos[slug], cfg, f"feed-{slug}.xml", f'{cfg["site_nome"]}: {titulo}')
+    print({k: len(v) for k, v in grupos.items()})
 
 
 def postar_pinterest(produtos, cfg):
@@ -205,7 +237,7 @@ if __name__ == "__main__":
         sys.exit("Preencha shopee_app_id e shopee_secret no config.json (ou rode com --demo).")
     produtos = produtos_demo() if demo else buscar_produtos(cfg)
     gerar_site(produtos, cfg)
-    gerar_feed(produtos, cfg)
+    gerar_feeds(produtos, cfg)
     print(f"Site gerado com {len(produtos)} produtos em docs/index.html")
     if not demo:
         postar_pinterest(produtos, cfg)
