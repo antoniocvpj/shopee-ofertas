@@ -87,7 +87,7 @@ def cartao(p):
     nome = html.escape(p["productName"])
     img = (f'<img src="{html.escape(p["imageUrl"])}" alt="{nome}" loading="lazy">'
            if p.get("imageUrl") else '<div class="sem-foto"></div>')
-    return f'''<a class="item" href="{html.escape(p["offerLink"])}" target="_blank" rel="sponsored noopener" data-nome="{nome.lower()}">
+    return f'''<a class="item" id="p-{html.escape(str(p["itemId"]))}" href="{html.escape(p["offerLink"])}" target="_blank" rel="sponsored noopener" data-nome="{nome.lower()}">
 <div class="foto">{img}</div>
 <div class="info"><h3>{nome}</h3>
 <p class="preco">{reais(p.get("priceMin"))}</p>
@@ -144,6 +144,31 @@ def gerar_site(produtos, cfg):
     (pasta / ".nojekyll").write_text("")
 
 
+def gerar_feed(produtos, cfg):
+    """Cria docs/feed.xml (RSS 2.0) para o auto-publish do Pinterest."""
+    base = cfg["site_url"].rstrip("/") + "/"
+    agora = time.strftime("%a, %d %b %Y %H:%M:%S +0000", time.gmtime())
+    itens = []
+    for p in produtos:
+        if not p.get("imageUrl"):
+            continue
+        nome = html.escape(p["productName"][:100])
+        link = f'{base}#p-{p["itemId"]}'
+        desc = (f'<img src="{html.escape(p["imageUrl"])}" alt="{nome}"/>'
+                f'<p>{nome} por {reais(p.get("priceMin"))}. Veja mais ofertas no site.</p>')
+        itens.append(f"""<item><title>{nome}</title><link>{html.escape(link)}</link>
+<guid isPermaLink="true">{html.escape(link)}</guid><pubDate>{agora}</pubDate>
+<description><![CDATA[{desc}]]></description>
+<enclosure url="{html.escape(p["imageUrl"])}" type="image/jpeg" length="0"/></item>""")
+    xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>{html.escape(cfg["site_nome"])}</title>
+<link>{html.escape(base)}</link><description>{html.escape(cfg["site_descricao"])}</description>
+<lastBuildDate>{agora}</lastBuildDate>
+{chr(10).join(itens)}
+</channel></rss>"""
+    (ROOT / "docs" / "feed.xml").write_text(xml, encoding="utf-8")
+
+
 def postar_pinterest(produtos, cfg):
     if not (cfg.get("pinterest_token") and cfg.get("pinterest_board_id")):
         print("Pinterest não configurado, pulando.")
@@ -180,6 +205,7 @@ if __name__ == "__main__":
         sys.exit("Preencha shopee_app_id e shopee_secret no config.json (ou rode com --demo).")
     produtos = produtos_demo() if demo else buscar_produtos(cfg)
     gerar_site(produtos, cfg)
+    gerar_feed(produtos, cfg)
     print(f"Site gerado com {len(produtos)} produtos em docs/index.html")
     if not demo:
         postar_pinterest(produtos, cfg)
